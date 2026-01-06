@@ -1,0 +1,227 @@
+Create a TypeScript hooks file at src/hooks/useBalance.ts for the TiltedTrades mobile app.
+
+This file should implement React Query hooks for balance management following the same patterns as useTrades.ts. Use tanstack react-query for all hooks.
+
+Here is the exact code to create:
+
+```typescript
+/**
+ * @file useBalance Hooks
+ * React Query hooks for balance data fetching and mutations from AWS API
+ * React Native version for TiltedTrades Mobile
+ */
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { balanceService } from '@/services/api/balance.service';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  ApiBalanceEntry,
+  ApiRecurringTemplate,
+  BalanceResponse,
+  CreateBalanceEntryRequest,
+  UpdateBalanceEntryRequest,
+  CreateTemplateRequest,
+  UpdateTemplateRequest,
+} from '@/types/api/balance.types';
+
+// ============================================================================
+// Query Hooks
+// ============================================================================
+
+/**
+ * Hook to fetch balance entries and running balance
+ * Only runs when user is authenticated
+ */
+export const useBalance = () => {
+  const { isAuthenticated, user } = useAuth();
+
+  return useQuery({
+    queryKey: ['balance'],
+    queryFn: () => balanceService.getBalance(),
+    staleTime: Infinity, // Never stale - updated via mutations
+    gcTime: 24 * 60 * 60 * 1000, // Keep in memory for 24h
+    enabled: isAuthenticated && !!user,
+  });
+};
+
+/**
+ * Hook to fetch recurring templates
+ * Only runs when user is authenticated
+ */
+export const useBalanceTemplates = () => {
+  const { isAuthenticated, user } = useAuth();
+
+  return useQuery({
+    queryKey: ['balance', 'templates'],
+    queryFn: () => balanceService.getTemplates(),
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
+    enabled: isAuthenticated && !!user,
+  });
+};
+
+// ============================================================================
+// Entry Mutation Hooks
+// ============================================================================
+
+/**
+ * Hook to create a new balance entry
+ * Optimistically updates the cache
+ */
+export const useCreateBalanceEntry = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateBalanceEntryRequest) => balanceService.createEntry(data),
+    onSuccess: (newEntry) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          entries: [...cached.entries, newEntry],
+        });
+      }
+    },
+  });
+};
+
+/**
+ * Hook to update an existing balance entry
+ * Optimistically updates the cache
+ */
+export const useUpdateBalanceEntry = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ entryId, data }: { entryId: string; data: UpdateBalanceEntryRequest }) =>
+      balanceService.updateEntry(entryId, data),
+    onSuccess: (updatedEntry, variables) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        const updatedEntries = cached.entries.map((e) =>
+          e.entryId === variables.entryId ? updatedEntry : e
+        );
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          entries: updatedEntries,
+        });
+      }
+    },
+  });
+};
+
+/**
+ * Hook to delete a balance entry
+ * Optimistically removes from cache
+ */
+export const useDeleteBalanceEntry = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (entryId: string) => balanceService.deleteEntry(entryId),
+    onSuccess: (_, entryId) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          entries: cached.entries.filter((e) => e.entryId !== entryId),
+        });
+      }
+    },
+  });
+};
+
+// ============================================================================
+// Template Mutation Hooks
+// ============================================================================
+
+/**
+ * Hook to create a new recurring template
+ * Optimistically updates the cache
+ */
+export const useCreateBalanceTemplate = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateTemplateRequest) => balanceService.createTemplate(data),
+    onSuccess: (newTemplate) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          templates: [...(cached.templates || []), newTemplate],
+        });
+      }
+    },
+  });
+};
+
+/**
+ * Hook to update an existing recurring template
+ * Optimistically updates the cache
+ */
+export const useUpdateBalanceTemplate = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ templateId, data }: { templateId: string; data: UpdateTemplateRequest }) =>
+      balanceService.updateTemplate(templateId, data),
+    onSuccess: (updatedTemplate, variables) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        const updatedTemplates = (cached.templates || []).map((t) =>
+          t.entryId === variables.templateId ? updatedTemplate : t
+        );
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          templates: updatedTemplates,
+        });
+      }
+    },
+  });
+};
+
+/**
+ * Hook to delete a recurring template
+ * Optimistically removes from cache
+ */
+export const useDeleteBalanceTemplate = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (templateId: string) => balanceService.deleteTemplate(templateId),
+    onSuccess: (_, templateId) => {
+      const cached = queryClient.getQueryData<BalanceResponse>(['balance']);
+      if (cached) {
+        queryClient.setQueryData(['balance'], {
+          ...cached,
+          templates: (cached.templates || []).filter((t) => t.entryId !== templateId),
+        });
+      }
+    },
+  });
+};
+
+// ============================================================================
+// Utility Hooks
+// ============================================================================
+
+/**
+ * Hook to invalidate balance queries
+ * Useful after file uploads or other operations that affect balance data
+ */
+export const useInvalidateBalance = () => {
+  const queryClient = useQueryClient();
+
+  return {
+    /**
+     * Invalidate all balance-related queries
+     */
+    invalidateAll: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+    },
+  };
+};
+```
+
+Write this file exactly as shown with proper formatting, JSDoc comments, and following the same patterns as the existing useTrades.ts hook file.

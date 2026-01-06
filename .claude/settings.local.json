@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gemini:*)",
+      "Bash(gemini -p:*)",
+      "Bash(gemini --sandbox:*)",
+      "Bash(gemini -o:*)",
+      "Bash(gemini -y:*)",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(expo:*)"
+    ],
+    "additionalDirectories": ["D:\\source\\repos\\tiltedtrades.com"]
+  }
+}
